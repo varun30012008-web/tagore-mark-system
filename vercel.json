@@ -1,6 +1,4 @@
 {
-  "buildCommand": "cd tagore-school/frontend && npm install && npm run build",
-  "outputDirectory": "tagore-school/frontend/dist",
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ]
