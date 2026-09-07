@@ -1,0 +1,26 @@
+# Environment files
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+
+# IDE / Tools
+.kilocode/
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

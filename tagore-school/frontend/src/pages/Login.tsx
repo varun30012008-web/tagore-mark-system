@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { LogIn, Sun, Moon, Sparkles, User, KeyRound, ShieldAlert, GraduationCap, MapPin, BookOpen } from 'lucide-react'
+import { LogIn, Sun, Moon, Sparkles, User, KeyRound, ShieldAlert, GraduationCap, MapPin, BookOpen, Trophy, Award } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
@@ -31,11 +31,6 @@ export default function Login() {
     } finally {
       setLoading(false)
     }
-  }
-
-  function fillSampleStudent(u: string, p: string) {
-    setUsername(u)
-    setPassword(p)
   }
 
   return (
@@ -202,32 +197,18 @@ export default function Login() {
           </div>
         </motion.form>
 
-        {/* Quick Fill Test Logins */}
-        <motion.div variants={fadeUp} className="card bg-white/60 dark:bg-slate-900/60 backdrop-blur-sm border border-slate-200 dark:border-white/10 p-4 space-y-2 rounded-2xl">
-          <div className="text-[11px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider text-center">
-            Quick Fill Test Logins
+        {/* School Excellence & Information */}
+        <motion.div variants={fadeUp} className="card bg-white/60 dark:bg-slate-900/60 backdrop-blur-sm border border-slate-200 dark:border-white/10 p-5 space-y-3 rounded-2xl">
+          <div className="flex items-center gap-2 text-indigo-700 dark:text-primaryLight font-bold text-sm mb-2">
+            <Trophy size={16} />
+            <span>Legacy of Excellence</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => fillSampleStudent('SASHMITHA V (CS)', '10-04-2011')}
-              className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500/50 text-left transition-all hover:shadow-md"
-            >
-              <div className="font-bold text-slate-900 dark:text-white truncate">SASHMITHA V (CS)</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">Roll 1029 · DOB 10-04-2011</div>
-            </motion.button>
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => fillSampleStudent('AGALYA C', '31-05-2011')}
-              className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500/50 text-left transition-all hover:shadow-md"
-            >
-              <div className="font-bold text-slate-900 dark:text-white truncate">AGALYA C</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">Roll 1001 · DOB 31-05-2011</div>
-            </motion.button>
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Established in 2008, <strong className="text-slate-800 dark:text-slate-200">Tagore Matriculation Higher Secondary School</strong> in Deviyakurichi stands as a beacon of academic brilliance in Salem District. With a track record of consistently producing State & District board toppers, our unified curriculum empowers students from KG to XII.
+          </p>
+          <div className="pt-2 flex items-center justify-between border-t border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-1.5"><ShieldAlert size={12} className="text-emerald-500" /> 100% Pass Rate</div>
+            <div className="flex items-center gap-1.5"><Award size={12} className="text-amber-500" /> District Champions</div>
           </div>
         </motion.div>
 

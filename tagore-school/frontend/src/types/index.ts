@@ -72,8 +72,11 @@ export interface Prediction {
   predicted_min: number | null
   predicted_max: number | null
   predicted_max_total: number | null
+  projected_score: number | null
   confidence: string | null
   trend: string | null
+  class_name: string | null
+  insights: string[]
   disclaimer: string
 }
 

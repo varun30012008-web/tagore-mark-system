@@ -166,6 +166,17 @@ def student_performance(db: Session, student_id, section_id) -> dict:
         .all()
     )
 
+    # Determine if this class has a fixed board total (TN State Board)
+    from app.models.academic import Section
+    section = db.query(Section).filter(Section.id == section_id).first()
+    fixed_total_max = None
+    if section and section.school_class:
+        cls_name = section.school_class.name
+        if cls_name == "10":
+            fixed_total_max = 500.0
+        elif cls_name in ["11", "12"]:
+            fixed_total_max = 600.0
+
     trend_points = []
     subject_totals = defaultdict(lambda: [0.0, 0.0])  # subject -> [obtained_sum, max_sum]
 
@@ -175,7 +186,8 @@ def student_performance(db: Session, student_id, section_id) -> dict:
             continue
         total_obtained = sum(float(m.marks_obtained) for m in marks)
         total_max = sum(float(m.max_marks) for m in marks)
-        percentage = round((total_obtained / total_max) * 100, 2) if total_max else 0.0
+        actual_max = fixed_total_max if fixed_total_max is not None else total_max
+        percentage = round((total_obtained / actual_max) * 100, 2) if actual_max else 0.0
         trend_points.append({"exam_name": exam.name, "exam_date": exam.exam_date, "percentage": percentage})
 
         for m in marks:

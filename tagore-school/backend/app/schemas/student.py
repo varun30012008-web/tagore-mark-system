@@ -82,9 +82,12 @@ class PredictionOut(BaseModel):
     predicted_min: Optional[float] = None
     predicted_max: Optional[float] = None
     predicted_max_total: Optional[float] = None
+    projected_score: Optional[float] = None
     confidence: Optional[str] = None
     trend: Optional[str] = None
+    class_name: Optional[str] = None
+    insights: list = []
     disclaimer: str = (
-        "This prediction is an estimated range based on available examination "
-        "performance. It is NOT an official or guaranteed board result."
+        "This AI-estimated range is based on your internal examination performance. "
+        "It is NOT an official board result. Actual results depend on board exam performance."
     )

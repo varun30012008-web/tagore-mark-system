@@ -16,7 +16,7 @@ import { useTheme } from '../../context/ThemeContext'
 
 interface ExamOption { exam_id: string; exam_name: string }
 
-// Vibrant subject color palette
+// Vibrant subject color palettei
 const SUBJECT_COLORS = [
   { gradient: 'url(#gradIndigo)', solid: '#6366F1', glow: 'rgba(99, 102, 241, 0.4)' },
   { gradient: 'url(#gradEmerald)', solid: '#10B981', glow: 'rgba(16, 185, 129, 0.4)' },
