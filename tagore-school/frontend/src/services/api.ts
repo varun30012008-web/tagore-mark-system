@@ -103,7 +103,7 @@ async function request<T>(path: string, options: RequestOptions = {}, isRetry = 
     return res.json()
   } catch (err) {
     if (err instanceof ApiError) throw err
-    throw new ApiError('Network error: Unable to connect to backend server. Please verify the backend is running at http://localhost:8000.', 0)
+    throw new ApiError('Network error: Unable to connect to the backend. Please check your connection and try again.', 0)
   }
 }
 
@@ -145,7 +145,7 @@ export function uploadWithProgress<T>(
         reject(new ApiError(data?.detail || 'Upload failed.', xhr.status))
       }
     }
-    xhr.onerror = () => reject(new ApiError('Network error during upload. Please ensure the backend server is running and reachable at http://localhost:8000.', 0))
+    xhr.onerror = () => reject(new ApiError('Network error during upload. Please check your connection and try again.', 0))
     xhr.send(formData)
   })
 }
@@ -168,6 +168,5 @@ export async function downloadFile(path: string, defaultFilename = 'download.xls
   document.body.removeChild(a)
   window.URL.revokeObjectURL(url)
 }
-
 export { ApiError }
 
