@@ -1,5 +1,6 @@
 from collections import defaultdict
 from typing import List
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -10,7 +11,7 @@ from app.models.user import Student
 from app.services.ranking_service import compute_exam_rankings
 
 
-def class_analytics(db: Session, section_id, exam_id) -> dict:
+def class_analytics(db: Session, section_id, exam_id, subject_ids: set[UUID] | None = None) -> dict:
     exam = db.query(Exam).filter(Exam.id == exam_id).first()
     total_students = db.query(StudentEnrollment).filter(
         StudentEnrollment.section_id == section_id, StudentEnrollment.is_current == True  # noqa: E712
@@ -24,15 +25,17 @@ def class_analytics(db: Session, section_id, exam_id) -> dict:
     highest = max(percentages) if percentages else 0.0
     lowest = min(percentages) if percentages else 0.0
 
-    subject_rows = (
-        db.query(Subject.name, func.avg(Mark.marks_obtained), func.avg(Mark.max_marks))
+    subject_query = (
+        db.query(Subject.id, Subject.name, func.avg(Mark.marks_obtained), func.avg(Mark.max_marks))
         .join(Mark, Mark.subject_id == Subject.id)
         .filter(Mark.exam_id == exam_id)
-        .group_by(Subject.name)
-        .all()
+        .group_by(Subject.id, Subject.name)
     )
+    if subject_ids is not None:
+        subject_query = subject_query.filter(Subject.id.in_(subject_ids))
+    subject_rows = subject_query.all()
     subject_averages = {}
-    for name, avg_obtained, avg_max in subject_rows:
+    for _, name, avg_obtained, avg_max in subject_rows:
         avg_obtained = float(avg_obtained or 0)
         avg_max = float(avg_max or 1)
         subject_averages[name] = round((avg_obtained / avg_max) * 100, 2) if avg_max else 0.0
@@ -53,7 +56,11 @@ def class_analytics(db: Session, section_id, exam_id) -> dict:
         for r in sorted(rankings, key=lambda r: r.percentage)[:5]
     ]
 
-    subject_toppers = compute_subject_toppers(db, exam_id, section_id)
+    if subject_ids is not None:
+        top_performers = []
+        students_needing_support = []
+
+    subject_toppers = compute_subject_toppers(db, exam_id, section_id, subject_ids)
 
     return {
         "exam_name": exam.name if exam else "",
@@ -66,11 +73,11 @@ def class_analytics(db: Session, section_id, exam_id) -> dict:
         "top_performers": top_performers,
         "students_needing_support": students_needing_support,
         "subject_toppers": subject_toppers,
-        "subject_rankings": compute_subject_rankings(db, exam_id, section_id),
+        "subject_rankings": compute_subject_rankings(db, exam_id, section_id, subject_ids),
     }
 
 
-def compute_subject_toppers(db: Session, exam_id, section_id=None) -> list:
+def compute_subject_toppers(db: Session, exam_id, section_id=None, subject_ids: set[UUID] | None = None) -> list:
     """
     Finds the highest-scoring student in each subject for the specified exam.
     Returns a list of dicts with subject_name, student_name, roll_number, marks_obtained, max_marks, percentage.
@@ -84,6 +91,8 @@ def compute_subject_toppers(db: Session, exam_id, section_id=None) -> list:
     )
     if section_id:
         query = query.filter(StudentEnrollment.section_id == section_id)
+    if subject_ids is not None:
+        query = query.filter(Mark.subject_id.in_(subject_ids))
 
     rows = query.all()
     by_subject = defaultdict(list)
@@ -107,7 +116,7 @@ def compute_subject_toppers(db: Session, exam_id, section_id=None) -> list:
     return toppers
 
 
-def compute_subject_rankings(db: Session, exam_id, section_id=None) -> dict:
+def compute_subject_rankings(db: Session, exam_id, section_id=None, subject_ids: set[UUID] | None = None) -> dict:
     """
     Generates full sorted student rankings for every subject in the exam.
     Enables each teacher to view the complete student leaderboard for their specific subject.
@@ -121,6 +130,8 @@ def compute_subject_rankings(db: Session, exam_id, section_id=None) -> dict:
     )
     if section_id:
         query = query.filter(StudentEnrollment.section_id == section_id)
+    if subject_ids is not None:
+        query = query.filter(Mark.subject_id.in_(subject_ids))
 
     rows = query.all()
     by_subject = defaultdict(list)
@@ -138,9 +149,14 @@ def compute_subject_rankings(db: Session, exam_id, section_id=None) -> dict:
     for sub_name, students in by_subject.items():
         sorted_students = sorted(students, key=lambda x: (x["marks_obtained"], x["percentage"]), reverse=True)
         ranked_list = []
+        current_rank = 0
+        previous_score = None
         for i, s in enumerate(sorted_students, start=1):
+            if s["marks_obtained"] != previous_score:
+                current_rank = i
+                previous_score = s["marks_obtained"]
             ranked_list.append({
-                "rank": i,
+                "rank": current_rank,
                 "student_name": s["student_name"],
                 "roll_number": s["roll_number"],
                 "marks_obtained": s["marks_obtained"],

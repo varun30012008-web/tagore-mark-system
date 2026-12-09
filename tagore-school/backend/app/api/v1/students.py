@@ -115,7 +115,7 @@ def get_my_overall_rank(exam_id: str, user: User = Depends(require_student), db:
 @router.get("/me/leaderboard", response_model=list[LeaderboardEntryOut])
 def get_my_class_leaderboard(exam_id: str, user: User = Depends(require_student), db: Session = Depends(get_db)):
     """
-    Top 5 leaderboard, scoped strictly to the requesting student's own class
+    Full leaderboard, scoped strictly to the requesting student's own class
     and section. Only name, roll number, total marks, percentage, and rank
     are exposed - no subject-level detail of OTHER students is ever returned.
     """
@@ -126,7 +126,7 @@ def get_my_class_leaderboard(exam_id: str, user: User = Depends(require_student)
     if not exam:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Examination not found for your class/section.")
 
-    rankings = compute_exam_rankings(db, exam.id)[:5]
+    rankings = compute_exam_rankings(db, exam.id)
 
     from app.models.user import Student as StudentModel
     result = []

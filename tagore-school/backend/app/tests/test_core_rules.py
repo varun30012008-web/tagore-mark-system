@@ -49,6 +49,63 @@ def _make_workbook_bytes(rows):
     return buf.getvalue()
 
 
+def _make_tagore_marklist_bytes():
+    width = 22
+    blank = [None] * width
+    rows = [
+        ["index", "Tagore Matric Hr. Sec. School, Deviyakurichi"] + [None] * (width - 2),
+        [0, "Consolidated mark list for Unit Test - I (2026 - 2027)"] + [None] * (width - 2),
+        [1, "CLASS : XI - E (BIO, CS)"] + [None] * (width - 2),
+        [2, "S. No", "Admis No.", "X MARK", "COM", "H/D", "Name", "Tam", "Eng", "Phy", "Che",
+         "Biology", None, "Mat", "Total", "Rank", None, None, None, None, None, None],
+        [3, None, None, None, None, None, None, None, None, None, None, "Bot / CS", "Zoo"] + [None] * 9,
+        [4, 1, None, 366, "SCA", "D", "AGALYA C", 71, 56, 70, 65, 38, 50, 40, 390, 30,
+         "P", 390, "OK", "OTHER CBSE", 2017481127, "31.05.2011"],
+        [5, 2, None, 498, "BC", "D", "SASHMITHA V (CS)", 90, 90, 100, 100, 100, "-", 100,
+         580, 1, "P", 580, "OK", "TAGORE", 2017201796, "10.04.2011"],
+        [6, "Total"] + [None] * (width - 2),
+    ]
+    assert all(len(row) == width for row in rows)
+    buf = io.BytesIO()
+    pd.DataFrame(rows).to_excel(buf, index=False, header=False)
+    return buf.getvalue()
+
+
+def test_tagore_multirow_marklist_imports_subjects_rolls_and_birth_dates():
+    file_bytes = _make_tagore_marklist_bytes()
+    class_max = {
+        "tamil": Decimal("100"), "english": Decimal("100"), "physics": Decimal("100"),
+        "chemistry": Decimal("100"), "botany": Decimal("50"), "zoology": Decimal("50"),
+        "computer science": Decimal("100"), "mathematics": Decimal("100"),
+    }
+
+    valid_rows, errors, subjects = parse_and_validate(file_bytes, class_max)
+
+    assert not errors
+    assert len(valid_rows) == 2
+    biology_student = next(row for row in valid_rows if row.student_name == "AGALYA C")
+    cs_student = next(row for row in valid_rows if row.student_name.endswith("(CS)"))
+    assert biology_student.roll_number == "1"
+    assert biology_student.dob_display == "31-05-2011"
+    assert biology_student.subject_marks["Botany"] == (Decimal("38"), Decimal("50"))
+    assert biology_student.subject_marks["Zoology"] == (Decimal("50"), Decimal("50"))
+    assert cs_student.subject_marks["Computer Science"] == (Decimal("100"), Decimal("100"))
+    assert "Zoology" not in cs_student.subject_marks
+    assert set(subjects) >= {"Botany", "Zoology", "Computer Science"}
+
+
+def test_duplicate_school_serial_number_is_reported():
+    file_bytes = _make_workbook_bytes([
+        {"S. No": 1, "Name": "Asha", "Date of Birth": "15-08-2010", "Maths": 90},
+        {"S. No": 1, "Name": "Duplicate", "Date of Birth": "15-08-2010", "Maths": 91},
+    ])
+
+    valid_rows, errors, _ = parse_and_validate(file_bytes, {"maths": Decimal("100")})
+
+    assert len(valid_rows) == 1
+    assert any("Duplicate Roll Number" in error.message for error in errors)
+
+
 def test_marks_exceeding_max_are_rejected(db_session):
     _seed_class_structure(db_session)
     file_bytes = _make_workbook_bytes([

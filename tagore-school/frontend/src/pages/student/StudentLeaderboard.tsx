@@ -56,7 +56,8 @@ export default function StudentLeaderboard() {
   const top1 = entries.find((e) => e.rank === 1)
   const top2 = entries.find((e) => e.rank === 2)
   const top3 = entries.find((e) => e.rank === 3)
-  const restEntries = entries.filter((e) => e.rank > 3)
+  const podiumRollNumbers = new Set([top1, top2, top3].flatMap((entry) => entry ? [entry.roll_number] : []))
+  const restEntries = entries.filter((entry) => !podiumRollNumbers.has(entry.roll_number))
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -241,7 +242,7 @@ export default function StudentLeaderboard() {
                 {restEntries.length > 0 && (
                   <div className="card space-y-3 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-none">
                     <h3 className="font-display font-bold text-base text-slate-900 dark:text-white mb-2">
-                      Remaining Top Performers
+                      Class Leaderboard
                     </h3>
                     <div className="divide-y divide-slate-200 dark:divide-white/10">
                       {restEntries.map((entry) => (

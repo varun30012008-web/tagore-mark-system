@@ -3,17 +3,26 @@
 A ready-to-use example is provided at
 `sample-data/sample_marks_upload_template.xlsx`.
 
-## Required columns (header names, case-insensitive)
+## Supported workbook layouts
 
 | Column          | Required | Notes                                              |
 |-----------------|----------|-----------------------------------------------------|
-| Roll Number     | Yes      | Must be unique within the file                      |
+| Roll / Admission Number | Preferred | Must be unique within the file; `S. No` is used when the admission number is blank |
 | Student Name    | Yes      | Full name                                            |
-| Date of Birth   | Yes      | `DD-MM-YYYY` (also accepts `DD/MM/YYYY`, `YYYY-MM-DD`) — becomes the student's login password |
+| Date of Birth   | Yes      | `DD-MM-YYYY` (also accepts `DD/MM/YYYY`, `YYYY-MM-DD`) — becomes the student's login password. A trailing unlabeled date column is detected when the school export omits the DOB header. |
 | *(any other column)* | — | Treated as a subject mark column, e.g. `Maths`, `Science` |
 
 You can include **any number of subject columns**, and the set of subjects
 can differ from class to class — nothing is hardcoded.
+
+The importer also supports Tagore consolidated marklists with school and
+class title rows above the table, a second subject-header row, and summary
+sections after the student rows. It ignores administrative columns such as
+community, X marks, total, and rank. In XI BIO/CS sheets, `Bot / CS` is
+imported as Botany for Biology students and Computer Science for students
+marked `(CS)`; `Zoo` is imported as Zoology. Configure the class maximums
+(typically 50 for Botany/Zoology and 100 for Computer Science) under Academic
+Setup so validation and leaderboard percentages match the exam.
 
 ## Example
 

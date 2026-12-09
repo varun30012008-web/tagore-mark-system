@@ -63,7 +63,7 @@ ADMISSION_SYNONYMS = {
 }
 
 IGNORED_ADMIN_COLUMNS = {
-    "s. no", "s.no", "s.no.", "s no", "sl no", "sl. no", "sl.no", "sno", "s. no.",
+    "index", "s. no", "s.no", "s.no.", "s no", "sl no", "sl. no", "sl.no", "sno", "s. no.",
     "admis no", "admis no.", "admis. no", "admission no", "admission no.", "admission number", "adm no", "adm no.",
     "x mark", "10th mark", "10th", "xmark", "com", "community", "h/d",
     "hostel", "day scholar", "total", "rank", "result", "remarks", "school",
@@ -76,7 +76,7 @@ SUBJECT_ALIASES = {
     "eng": "English", "english": "English",
     "phy": "Physics", "physics": "Physics",
     "che": "Chemistry", "chemistry": "Chemistry",
-    "bot / cs": "Botany / Computer Science", "bot/cs": "Botany / Computer Science",
+    "bot / cs": "Botany", "bot/cs": "Botany",
     "bot": "Botany", "botany": "Botany",
     "cs": "Computer Science", "computer science": "Computer Science",
     "zoo": "Zoology", "zoology": "Zoology",
@@ -143,11 +143,38 @@ def _find_header_row_and_clean_df(raw_df: pd.DataFrame) -> pd.DataFrame:
         has_name = any(v in NAME_SYNONYMS for v in row_values)
         has_roll = any(v in ROLL_SYNONYMS or v in ADMISSION_SYNONYMS for v in row_values) or any(v in {"s. no", "s.no", "admis no", "admis no."} for v in row_values)
         if has_name and (has_roll or len(row_values) >= 3):
-            new_cols = [str(c).strip() if pd.notna(c) else f"Unnamed_{i}" for i, c in enumerate(raw_df.iloc[row_idx])]
+            secondary_values = raw_df.iloc[row_idx + 1] if row_idx + 1 < len(raw_df) else []
+            new_cols = []
+            for i, value in enumerate(raw_df.iloc[row_idx]):
+                secondary = secondary_values.iloc[i] if len(secondary_values) > i else None
+                primary_label = str(value).strip() if pd.notna(value) else ""
+                secondary_label = str(secondary).strip() if pd.notna(secondary) else ""
+                if i == 0 and str(raw_df.columns[i]).strip().lower() == "index":
+                    primary_label = "index"
+                if secondary_label and (
+                    not primary_label
+                    or primary_label.lower().startswith("unnamed")
+                    or _normalize_header(primary_label) == "biology"
+                ):
+                    primary_label = secondary_label
+                new_cols.append(primary_label or f"Unnamed_{i}")
             cleaned_df = raw_df.iloc[row_idx + 1:].copy()
             cleaned_df.columns = new_cols
-            return cleaned_df.reset_index(drop=True)
+            cleaned_df = cleaned_df.reset_index(drop=True)
+            cleaned_df.attrs["header_row_index"] = row_idx
+            return cleaned_df
     return raw_df
+
+
+def _find_implicit_dob_column(df: pd.DataFrame) -> Optional[str]:
+    """Find an unlabeled date column in school exports that omit the DOB header."""
+    for column in reversed(df.columns):
+        if not str(column).startswith("Unnamed"):
+            continue
+        values = [value for value in df[column] if pd.notna(value) and str(value).strip()]
+        if values and sum(_parse_dob(value) is not None for value in values) / len(values) >= 0.8:
+            return column
+    return None
 
 
 def _is_footer_or_summary_row(row_series: pd.Series, name_val: any, roll_val: any) -> bool:
@@ -262,7 +289,13 @@ def parse_and_validate(file_bytes: bytes, class_subject_max: dict) -> tuple[List
     if missing:
         return [], [RowError(0, f"Missing required student name column. Please include a 'Name' or 'Student Name' column.")], []
 
+    sno_col = _find_column(df.columns, {"s. no", "s.no", "s.no.", "s no", "sl no", "sl. no", "sl.no", "sno"})
+    if not dob_col:
+        dob_col = _find_implicit_dob_column(df)
+
     identity_matched_cols = {c for c in [roll_col, name_col, dob_col] if c is not None}
+    if sno_col:
+        identity_matched_cols.add(sno_col)
     
     # Identify subject columns by filtering out administrative, identity, and non-mark columns
     subject_columns = []
@@ -279,11 +312,20 @@ def parse_and_validate(file_bytes: bytes, class_subject_max: dict) -> tuple[List
 
     seen_roll_numbers = set()
     valid_rows: List[ValidRow] = []
+    header_row_index = int(df.attrs.get("header_row_index", 0))
+    class_subject_max = class_subject_max or {}
+    bot_cs_column = next(
+        (c for c in subject_columns if _normalize_header(c) in {"bot / cs", "bot/cs"}),
+        None,
+    )
+    has_zoology_column = any(_normalize_header(c) in {"zoo", "zoology"} for c in subject_columns)
 
     for idx, row in df.iterrows():
-        row_number = idx + 2  # +1 for 0-index, +1 for header row
+        row_number = header_row_index + idx + 2
         name_raw = row.get(name_col) if name_col else None
         roll_number_raw = row.get(roll_col) if roll_col else None
+        if (pd.isna(roll_number_raw) or str(roll_number_raw).strip() == "") and sno_col:
+            roll_number_raw = row.get(sno_col)
         dob_raw = row.get(dob_col) if dob_col else None
 
         # Check if this is a footer summary row (e.g. Total, Average, Maximum mark)
@@ -295,23 +337,25 @@ def parse_and_validate(file_bytes: bytes, class_subject_max: dict) -> tuple[List
             continue
         student_name = str(name_raw).strip()
 
-        # Extract roll number or auto-assign from row index
+        # Use the school serial number when an admission/roll number is not provided.
         if pd.isna(roll_number_raw) or str(roll_number_raw).strip() == "":
-            roll_number = f"STU{idx + 1:03d}"
+            errors.append(RowError(row_number, "Roll Number is missing. Provide an admission number or S. No."))
+            continue
         else:
             roll_number = str(roll_number_raw).strip()
             if roll_number.endswith(".0"):
                 roll_number = roll_number[:-2]
 
         if roll_number in seen_roll_numbers:
-            # Append suffix to make unique if needed
-            roll_number = f"{roll_number}_{idx + 1}"
+            errors.append(RowError(row_number, f"Duplicate Roll Number '{roll_number}' in this file."))
+            continue
         seen_roll_numbers.add(roll_number)
 
-        # Parse DOB or provide default if absent
+        # A DOB is required for a usable student account; do not create shared-default credentials.
         dob_display = _parse_dob(dob_raw) if dob_col else None
         if not dob_display:
-            dob_display = "01-01-2010"  # Safe default password for new accounts
+            errors.append(RowError(row_number, "Date of Birth is missing or invalid."))
+            continue
 
         subject_marks = {}
         row_has_error = False
@@ -321,6 +365,17 @@ def parse_and_validate(file_bytes: bytes, class_subject_max: dict) -> tuple[List
             norm_sub = _normalize_header(raw_sub_name)
             # Map abbreviation like 'Tam' -> 'Tamil', 'Mat' -> 'Mathematics'
             display_subject_name = SUBJECT_ALIASES.get(norm_sub, raw_sub_name)
+            is_split_bot_cs = col == bot_cs_column
+            if is_split_bot_cs:
+                zoo_column = next(
+                    (c for c in subject_columns if _normalize_header(c) in {"zoo", "zoology"}),
+                    None,
+                )
+                zoo_mark = row.get(zoo_column) if zoo_column else None
+                is_cs_student = "(cs)" in student_name.lower() or (
+                    has_zoology_column and str(zoo_mark).strip().lower() in {"-", "--", "na", "n/a"}
+                )
+                display_subject_name = "Computer Science" if is_cs_student else "Botany"
             
             raw_mark = row.get(col)
             # Check if this cell is "-" (e.g. computer science student has no biology)
@@ -338,9 +393,13 @@ def parse_and_validate(file_bytes: bytes, class_subject_max: dict) -> tuple[List
                 max_marks = class_subject_max[norm_sub]
             elif display_subject_name.lower() in class_subject_max:
                 max_marks = class_subject_max[display_subject_name.lower()]
+            elif is_split_bot_cs and display_subject_name == "Botany" and has_zoology_column:
+                max_marks = Decimal("50")
+            elif norm_sub in {"zoo", "zoology"} and bot_cs_column and has_zoology_column:
+                max_marks = Decimal("50")
 
             if marks_obtained < Decimal("0") or marks_obtained > max_marks:
-                errors.append(RowError(row_number, f"Marks for '{display_subject_name}' ({marks_obtained}) exceed the allowed range (0-{max_marks})."))
+                errors.append(RowError(row_number, f"Marks for '{display_subject_name}' ({marks_obtained}) cannot exceed the allowed maximum of {max_marks}."))
                 row_has_error = True
                 break
 

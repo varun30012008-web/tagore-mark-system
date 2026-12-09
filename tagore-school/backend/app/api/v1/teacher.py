@@ -223,9 +223,19 @@ def get_class_analytics(section_id: str, exam_id: str, user: User = Depends(requ
     teacher = user.teacher
     _assert_section_access(db, teacher.id, section_id)
 
+    assignments = db.query(TeacherAssignment).filter(
+        TeacherAssignment.teacher_id == teacher.id,
+        TeacherAssignment.section_id == section_id,
+    ).all()
+    has_section_wide_access = any(assignment.subject_id is None for assignment in assignments)
+    assigned_subject_ids = {
+        assignment.subject_id for assignment in assignments if assignment.subject_id is not None
+    }
+    subject_ids = None if has_section_wide_access or not assigned_subject_ids else assigned_subject_ids
+
     exam = db.query(Exam).filter(Exam.id == exam_id, Exam.section_id == section_id).first()
     if not exam:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Examination not found for this section.")
 
-    data = class_analytics(db, section_id, exam_id)
+    data = class_analytics(db, section_id, exam_id, subject_ids=subject_ids)
     return ClassAnalyticsOut(**data)
